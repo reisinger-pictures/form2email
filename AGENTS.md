@@ -3,7 +3,7 @@
 This document contains the repository-specific rules for AI agents (and human
 developers) working on this project. Background, rationale, measurements and
 history live in the project documentation (see `docs/decisions.md`); open work
-in `AGENTS.todo.md`.
+in GitHub Issues (`AGENTS.todo.md` is only a pointer there).
 
 ## 1. Agent Behavior & Documentation Strategy
 * **Proactive Rule Suggestion:** If you identify a recurring issue, a missing security best practice, or a structural improvement, proactively suggest adding a new rule to this file.
@@ -44,7 +44,7 @@ in `AGENTS.todo.md`.
 * **Tests:** The window logic (`pruneTimestamps`, `isRateLimited`), the client-IP resolution (including its fail-open contract) and the storage layer MUST stay covered by `tests/RateLimitTest.php`. The end-to-end API path is covered by `tests/ApiSendEmailTest.php`.
 
 ## 8. Scope of This File
-* **Rules Only, No Decisions:** This file contains only rules — instructions that apply to all work in this repository. Permanent decisions, rationales, measurements and history do NOT belong here, but in `docs/`/`features/` or the project documentation; open items go to `AGENTS.todo.md`; completed work lives in the Git history.
+* **Rules Only, No Decisions:** This file contains only rules — instructions that apply to all work in this repository. Permanent decisions, rationales, measurements and history do NOT belong here, but in `docs/`/`features/` or the project documentation; open items go to GitHub Issues (`AGENTS.todo.md` is only a pointer there); completed work lives in the Git history.
 
 ## Gates
 

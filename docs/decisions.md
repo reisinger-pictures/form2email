@@ -2,7 +2,8 @@
 
 This document holds the *why* behind the rules in `AGENTS.md`: permanent
 decisions, rationales, measurements and history. Rules themselves live in
-`AGENTS.md`; open work in `AGENTS.todo.md`. Operators looking for deployment
+`AGENTS.md`; open work in GitHub Issues (`AGENTS.todo.md` is only a pointer
+there). Operators looking for deployment
 background should also read `deployment/DEPLOYMENT.md`.
 
 ## Configuration single source of truth

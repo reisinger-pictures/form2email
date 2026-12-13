@@ -7,80 +7,12 @@
  * in src/functions.php and AGENTS.md sections 5 and 7); they never
  * re-implement the helper under test.
  */
-import { afterAll, expect, test } from "bun:test";
-import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { expect } from "bun:test";
 import { gen, property } from "@anomaly/tear/pbt";
-import { createBunPropTest, propTest } from "@anomaly/tear/pbt/bun";
+import { propTest } from "@anomaly/tear/pbt/bun";
+import { callPhp } from "./php-bridge-client.ts";
 
 const NOW = 1_000_000;
-
-// ---------------------------------------------------------------------------
-// Persistent PHP bridge client (one process, NDJSON lines, serialised calls)
-// ---------------------------------------------------------------------------
-
-let bridge: ChildProcessWithoutNullStreams | null = null;
-let buffer = "";
-let waiters: Array<{ resolve: (line: string) => void; reject: (err: Error) => void }> = [];
-let queue: Promise<unknown> = Promise.resolve();
-
-function failAllWaiters(err: Error): void {
-  const pending = waiters;
-  waiters = [];
-  for (const waiter of pending) waiter.reject(err);
-}
-
-function ensureBridge(): ChildProcessWithoutNullStreams {
-  if (bridge) return bridge;
-  bridge = spawn("php", [new URL("./php-bridge.php", import.meta.url).pathname], {
-    stdio: ["pipe", "pipe", "pipe"],
-  });
-  bridge.stdout.setEncoding("utf8");
-  bridge.stdout.on("data", (chunk: string) => {
-    buffer += chunk;
-    let idx: number;
-    while ((idx = buffer.indexOf("\n")) >= 0) {
-      const line = buffer.slice(0, idx);
-      buffer = buffer.slice(idx + 1);
-      waiters.shift()?.resolve(line);
-    }
-  });
-  bridge.stderr.on("data", (chunk: Buffer) => process.stderr.write(chunk));
-  // A dead bridge must fail fast instead of hanging every pending call.
-  const onDead = (err: Error) => {
-    failAllWaiters(err);
-    bridge = null;
-  };
-  bridge.on("error", onDead);
-  bridge.on("exit", (code) => onDead(new Error(`php-bridge exited with code ${code}`)));
-  return bridge;
-}
-
-async function callPhp(fn: string, ...args: unknown[]): Promise<unknown> {
-  const proc = ensureBridge();
-  const task = queue.then(async () => {
-    const linePromise = new Promise<string>((resolve, reject) => {
-      const waiter = { resolve, reject };
-      waiters.push(waiter);
-      setTimeout(() => {
-        waiters = waiters.filter((w) => w !== waiter);
-        reject(new Error(`php-bridge ${fn} timed out after 10s`));
-      }, 10_000).unref?.();
-    });
-    proc.stdin.write(JSON.stringify({ fn, args }) + "\n");
-    const parsed = JSON.parse(await linePromise) as
-      | { ok: true; result: unknown }
-      | { ok: false; error: string };
-    if (!parsed.ok) throw new Error(`php-bridge ${fn} failed: ${parsed.error}`);
-    return parsed.result;
-  });
-  queue = task.catch(() => undefined);
-  return task;
-}
-
-afterAll(() => {
-  bridge?.kill();
-  bridge = null;
-});
 
 // ---------------------------------------------------------------------------
 // Shared generators (small ranges so boundaries and collisions occur often)
@@ -214,15 +146,13 @@ propTest(
     const isCrossDefaultPort =
       (scheme === "http" && parts.port === 443) || (scheme === "https" && parts.port === 80);
     cx.collect(isCrossDefaultPort ? "cross-default-port" : "scheme-matching-port");
-    // The cross-default expectation lives in the isolated known-bug property
-    // below, so a failure there can never mask the assertions in this one.
-    if (!isCrossDefaultPort) {
-      const expectedKey =
-        parts.port && !isDefaultPort
-          ? `${parts.host.toLowerCase()}:${parts.port}`
-          : parts.host.toLowerCase();
-      expect(keyFromUrl, "domain-key-default-port-stripped").toBe(expectedKey);
-    }
+    // Only the scheme's OWN default port is stripped; a cross-default port
+    // (443 on http, 80 on https) is a non-standard port and must be kept.
+    const expectedKey =
+      parts.port && !isDefaultPort
+        ? `${parts.host.toLowerCase()}:${parts.port}`
+        : parts.host.toLowerCase();
+    expect(keyFromUrl, "domain-key-default-port-stripped").toBe(expectedKey);
 
     const upperUrl = `${parts.scheme.toUpperCase()}://${parts.host.toUpperCase()}${parts.port ? `:${parts.port}` : ""}${parts.path}`;
     expect(await callPhp("getOriginFromUrl", upperUrl), "origin-case-invariant").toBe(origin);
@@ -232,16 +162,13 @@ propTest(
   }),
 );
 
-// KNOWN BUG (found by tear, replay token
+// Regression property for the cross-default-port bug originally found by
+// tear (replay token
 // tpbt1_VFBCVAEAQKtyymqmRQ4FAAQAAAQAAQIAAQQAAAMABwAABQQABQMAAQMBAQMCAgMDAQMEAYOGOJY):
-// getDomainKeyFromOrigin() strips both ports 80 and 443 regardless of scheme,
-// so http://example.com:443 and https://example.com:80 both lose their port
-// although only scheme-matching default ports should be stripped. Isolated
-// here so it cannot mask the property above. Fix src/functions.php to strip
-// only the scheme's own default port, then convert this back to a plain
-// propTest (it turns red the day the bug is fixed).
-const propTestKnownBug = createBunPropTest(test.failing);
-
+// getDomainKeyFromOrigin() used to strip BOTH ports 80 and 443 regardless of
+// scheme, so http://example.com:443 and https://example.com:80 both lost
+// their port although only scheme-matching default ports may be stripped.
+// Fixed in src/functions.php; this is now a plain property like the others.
 const crossDefaultPartsGen = gen
   .tuple(
     gen.constantFrom("http", "https"),
@@ -249,7 +176,7 @@ const crossDefaultPartsGen = gen
   )
   .map(([scheme, host]) => ({ scheme, host, port: scheme === "http" ? 443 : 80 }));
 
-propTestKnownBug(
+propTest(
   "getDomainKeyFromOrigin keeps cross-default ports",
   { failureDir: "none" },
   property(crossDefaultPartsGen, async (parts) => {

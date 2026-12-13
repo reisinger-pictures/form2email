@@ -70,6 +70,9 @@ function getOriginFromUrl(string $url): string
  * configuration array (e.g. "reisinger.pictures" or "localhost:4321").
  * Configuring domains without a scheme keeps the configuration free of
  * protocol noise and forces explicit same-origin redirect validation.
+ * Only the scheme's own default port is stripped (443 for https, 80 for
+ * http); a cross-default port is kept, so a domain served on such a port
+ * needs an explicit "host:port" configuration key (e.g. "example.com:80").
  *
  * @param string $origin The raw HTTP_ORIGIN header value.
  * @return string The normalized "host[:port]" domain key, or an empty string if invalid.
@@ -95,8 +98,13 @@ function getDomainKeyFromOrigin(string $origin): string
     $host = strtolower($parsed['host']);
     $port = $parsed['port'] ?? null;
 
-    // Strip default ports so "https://example.com:443" equals "https://example.com"
-    if ($port === 80 || $port === 443) {
+    // Strip only the scheme's own default port so "https://example.com:443"
+    // equals "https://example.com". A cross-default port (e.g. 80 on https)
+    // is a non-standard port for the scheme and must be kept, otherwise
+    // "https://example.com:80" would wrongly resolve to the "example.com"
+    // domain key (found by the tear property tests).
+    $defaultPort = $scheme === 'https' ? 443 : 80;
+    if ($port === $defaultPort) {
         $port = null;
     }
 
@@ -157,6 +165,60 @@ function resolveMailerSecret(array $configArray, string $configKey, string $envN
     }
     $envValue = getenv($envName);
     return $envValue === false ? null : (string)$envValue;
+}
+
+/**
+ * Reads an optional SMTP port override from the environment.
+ *
+ * Returns the environment value when it is a decimal port number in the
+ * range 1..65535; anything else (unset, empty, non-numeric, negative or
+ * out-of-range) falls back to $defaultPort. This guards against a typo in
+ * the deployment env silently producing an unusable port such as 0 or
+ * 99999 via a plain (int) cast (found by the tear property tests).
+ *
+ * @param string $envName      The environment variable to read.
+ * @param int    $defaultPort  Port used when the override is absent or invalid.
+ * @return int The effective port number.
+ */
+function envPortOrDefault(string $envName, int $defaultPort): int
+{
+    $value = getenv($envName);
+    if ($value === false) {
+        return $defaultPort;
+    }
+
+    $value = trim($value);
+    if (!preg_match('/^[0-9]+$/', $value)) {
+        return $defaultPort;
+    }
+
+    $port = (int)$value;
+    return ($port >= 1 && $port <= 65535) ? $port : $defaultPort;
+}
+
+/**
+ * Reads an optional allow-listed string override from the environment.
+ *
+ * The value is trimmed and lowercased; it is honoured only when it appears
+ * in $allowedValues, otherwise $defaultValue is returned. This guards
+ * against a typo in the deployment env silently selecting an unintended
+ * mode (e.g. an SMTP encryption value the mailer would then map to its
+ * STARTTLS fallback) instead of the documented default.
+ *
+ * @param string       $envName        The environment variable to read.
+ * @param list<string> $allowedValues  Lowercase values that may be selected.
+ * @param string       $defaultValue   Value used when the override is absent or not allowed.
+ * @return string The effective value.
+ */
+function envChoiceOrDefault(string $envName, array $allowedValues, string $defaultValue): string
+{
+    $value = getenv($envName);
+    if ($value === false) {
+        return $defaultValue;
+    }
+
+    $value = strtolower(trim($value));
+    return in_array($value, $allowedValues, true) ? $value : $defaultValue;
 }
 
 /**

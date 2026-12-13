@@ -6,6 +6,6 @@
     "@anomaly/tear": "0.3.1"
   },
   "scripts": {
-    "test:tear": "bun test tests/tear/functions.pbt.test.ts"
+    "test:tear": "bun test tests/tear/"
   }
 }

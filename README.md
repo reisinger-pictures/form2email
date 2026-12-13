@@ -29,8 +29,12 @@ It supports two methods for sending email:
 The configuration is organized under a single `domains` key. Each domain is
 keyed by its bare host (`host[:port]`) **without a scheme**, for example
 `reisinger.pictures` or `localhost:4321`. The active domain is resolved from
-the request's `Origin` header at runtime. **There is no fallback profile:** a
-request from an unconfigured origin is rejected with HTTP `403 Forbidden`.
+the request's `Origin` header at runtime. Only the scheme's own default port
+is stripped during resolution (443 for `https`, 80 for `http`); a domain
+served on a cross-default port (e.g. `https://example.com:80`) needs an
+explicit `host:port` key such as `example.com:80`. **There is no fallback
+profile:** a request from an unconfigured origin is rejected with HTTP
+`403 Forbidden`.
 
 Every domain block is fully self-contained and supports these settings:
 

@@ -26,6 +26,8 @@ final class FunctionsTest extends TestCase
         putenv('OAUTH_CLIENT_ID');
         putenv('OAUTH_CLIENT_SECRET');
         putenv('OAUTH_REFRESH_TOKEN');
+        putenv('TEST_SMTP_PORT');
+        putenv('TEST_SMTP_ENCRYPTION');
         parent::tearDown();
     }
 
@@ -137,6 +139,10 @@ final class FunctionsTest extends TestCase
             'default https port'      => ['https://example.com:443/x', 'example.com'],
             'default http port'       => ['http://example.com:80/x', 'example.com'],
             'non-default port kept'   => ['https://example.com:8443/x', 'example.com:8443'],
+            // Regression (found by tear): only the scheme's OWN default port
+            // may be stripped; cross-default ports are non-standard and kept.
+            'cross-default https port kept' => ['https://example.com:80/x', 'example.com:80'],
+            'cross-default http port kept'  => ['http://example.com:443/x', 'example.com:443'],
         ];
     }
 
@@ -276,6 +282,100 @@ final class FunctionsTest extends TestCase
         $result = resolveMailerSecret([], 'clientId', 'OAUTH_CLIENT_ID');
 
         $this->assertSame('env-client-id', $result);
+    }
+
+    // ---------------------------------------------------------------------
+    // envPortOrDefault()
+    // ---------------------------------------------------------------------
+
+    public function test_envPortOrDefault_uses_valid_override(): void
+    {
+        putenv('TEST_SMTP_PORT=2525');
+
+        $this->assertSame(2525, envPortOrDefault('TEST_SMTP_PORT', 587));
+    }
+
+    public function test_envPortOrDefault_trims_whitespace(): void
+    {
+        putenv('TEST_SMTP_PORT= 465 ');
+
+        $this->assertSame(465, envPortOrDefault('TEST_SMTP_PORT', 587));
+    }
+
+    /** @return array<string, array{0:string}> */
+    public static function provide_invalid_ports(): array
+    {
+        // Regression (found by tear): a plain (int) cast turned 'abc' into
+        // port 0 and let out-of-range values through unchanged.
+        return [
+            'non-numeric'    => ['abc'],
+            'out of range'   => ['99999'],
+            'above max'      => ['65536'],
+            'zero'           => ['0'],
+            'negative'       => ['-1'],
+            'decimal'        => ['587.9'],
+            'empty'          => [''],
+        ];
+    }
+
+    #[DataProvider('provide_invalid_ports')]
+    public function test_envPortOrDefault_falls_back_on_invalid_override(string $raw): void
+    {
+        putenv('TEST_SMTP_PORT=' . $raw);
+
+        $this->assertSame(587, envPortOrDefault('TEST_SMTP_PORT', 587));
+    }
+
+    public function test_envPortOrDefault_falls_back_when_unset(): void
+    {
+        putenv('TEST_SMTP_PORT');
+
+        $this->assertSame(1025, envPortOrDefault('TEST_SMTP_PORT', 1025));
+    }
+
+    // ---------------------------------------------------------------------
+    // envChoiceOrDefault()
+    // ---------------------------------------------------------------------
+
+    public function test_envChoiceOrDefault_uses_allowed_override_case_insensitively(): void
+    {
+        putenv('TEST_SMTP_ENCRYPTION=SSL');
+
+        $this->assertSame('ssl', envChoiceOrDefault('TEST_SMTP_ENCRYPTION', ['tls', 'ssl', 'none', 'plain'], 'tls'));
+    }
+
+    /** @return array<string, array{0:string}> */
+    public static function provide_invalid_choices(): array
+    {
+        // Regression (found by tear): an unlisted encryption value used to
+        // pass through verbatim and be silently mapped by the mailer.
+        return [
+            'unknown value' => ['bogus'],
+            'alias'         => ['starttls'],
+            'empty'         => [''],
+        ];
+    }
+
+    #[DataProvider('provide_invalid_choices')]
+    public function test_envChoiceOrDefault_falls_back_on_unlisted_override(string $raw): void
+    {
+        putenv('TEST_SMTP_ENCRYPTION=' . $raw);
+
+        $this->assertSame('tls', envChoiceOrDefault('TEST_SMTP_ENCRYPTION', ['tls', 'ssl', 'none', 'plain'], 'tls'));
+    }
+
+    public function test_envChoiceOrDefault_respects_the_allow_list(): void
+    {
+        putenv('TEST_SMTP_ENCRYPTION=none');
+
+        $this->assertSame('tls', envChoiceOrDefault('TEST_SMTP_ENCRYPTION', ['tls', 'ssl'], 'tls'));
+    }
+
+    public function test_envChoiceOrDefault_falls_back_when_unset(): void
+    {
+        putenv('TEST_SMTP_ENCRYPTION');
+
+        $this->assertSame('none', envChoiceOrDefault('TEST_SMTP_ENCRYPTION', ['tls', 'none'], 'none'));
     }
 
     // ---------------------------------------------------------------------

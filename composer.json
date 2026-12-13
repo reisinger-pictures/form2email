@@ -20,6 +20,6 @@
     "scripts": {
         "test": "phpunit",
         "test:coverage": "phpunit --coverage-text",
-        "test:tear": "bun test tests/tear/functions.pbt.test.ts"
+        "test:tear": "bun test tests/tear/"
     }
 }

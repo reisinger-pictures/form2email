@@ -4,6 +4,58 @@ if (!defined('ACCESS')) {
     die('Direct access not permitted.');
 }
 
+// Validated env overrides for ports and encryption choices. The closures
+// delegate to envPortOrDefault()/envChoiceOrDefault() (src/functions.php,
+// loaded by index.php via the Composer autoloader) when available and fall
+// back to a local implementation otherwise, so this file also loads
+// standalone (without the autoloader) and stays functional if
+// src/functions.php is reverted. Invalid overrides (non-numeric or
+// out-of-range ports, values outside the allow-list) fall back to the
+// documented defaults below instead of silently breaking transport.
+
+/**
+ * Reads a validated SMTP port env override, falling back to $defaultPort.
+ *
+ * @param string $envName     The environment variable to read.
+ * @param int    $defaultPort Port used when the override is absent or invalid.
+ * @return int The effective port number.
+ */
+$configEnvPort = static function (string $envName, int $defaultPort): int {
+    if (function_exists('envPortOrDefault')) {
+        return envPortOrDefault($envName, $defaultPort);
+    }
+    $value = getenv($envName);
+    if ($value === false) {
+        return $defaultPort;
+    }
+    $value = trim($value);
+    if (!preg_match('/^[0-9]+$/', $value)) {
+        return $defaultPort;
+    }
+    $port = (int)$value;
+    return ($port >= 1 && $port <= 65535) ? $port : $defaultPort;
+};
+
+/**
+ * Reads an allow-listed env override, falling back to $defaultValue.
+ *
+ * @param string       $envName        The environment variable to read.
+ * @param list<string> $allowedValues  Lowercase values that may be selected.
+ * @param string       $defaultValue   Value used when the override is absent or not allowed.
+ * @return string The effective value.
+ */
+$configEnvChoice = static function (string $envName, array $allowedValues, string $defaultValue): string {
+    if (function_exists('envChoiceOrDefault')) {
+        return envChoiceOrDefault($envName, $allowedValues, $defaultValue);
+    }
+    $value = getenv($envName);
+    if ($value === false) {
+        return $defaultValue;
+    }
+    $value = strtolower(trim($value));
+    return in_array($value, $allowedValues, true) ? $value : $defaultValue;
+};
+
 // Per-domain configuration.
 //
 // Each key is a bare host (and optional port) WITHOUT a scheme, e.g.
@@ -65,8 +117,8 @@ return [
                     'auth_type' => 'oauth2',
 
                     'host' => getenv('A_COM_SMTP_HOST') ?: 'smtp.gmail.com',
-                    'port' => (int)(getenv('A_COM_SMTP_PORT') ?: 587),
-                    'encryption' => getenv('A_COM_SMTP_ENCRYPTION') ?: 'tls',
+                    'port' => $configEnvPort('A_COM_SMTP_PORT', 587),
+                    'encryption' => $configEnvChoice('A_COM_SMTP_ENCRYPTION', ['tls', 'ssl', 'none', 'plain'], 'tls'),
                     'username' => getenv('A_COM_SMTP_USERNAME') ?: 'info@a.com',
                     'from_email' => getenv('A_COM_FROM_EMAIL') ?: 'info@a.com',
                     'from_name' => getenv('A_COM_FROM_NAME') ?: 'Contact form - a.com',
@@ -98,8 +150,8 @@ return [
                     'auth_type' => 'password',
 
                     'host' => getenv('B_COM_SMTP_HOST') ?: 'smtp.example.com',
-                    'port' => (int)(getenv('B_COM_SMTP_PORT') ?: 587),
-                    'encryption' => getenv('B_COM_SMTP_ENCRYPTION') ?: 'tls',
+                    'port' => $configEnvPort('B_COM_SMTP_PORT', 587),
+                    'encryption' => $configEnvChoice('B_COM_SMTP_ENCRYPTION', ['tls', 'ssl', 'none', 'plain'], 'tls'),
                     'username' => getenv('B_COM_SMTP_USERNAME') ?: 'info@b.com',
                     'from_email' => getenv('B_COM_FROM_EMAIL') ?: 'info@b.com',
                     'from_name' => getenv('B_COM_FROM_NAME') ?: 'Contact form - b.com',
