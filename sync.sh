@@ -66,6 +66,8 @@ echo "Synchronisiere form2email via rsync/ssh..."
   --exclude='/.codegraph/' \
   --exclude='/.zcode/' \
   --exclude='/.phpunit.cache/' \
+  --exclude='/node_modules/' \
+  --exclude='/.tear-failures/' \
   --exclude='/.env*' \
   --exclude='/sync.sh' \
   --exclude='/repomix-form2email.md' \

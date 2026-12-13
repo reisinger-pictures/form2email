@@ -121,6 +121,9 @@ config.php
 repomix-form2email.md
 vendor/
 .phpunit.cache/
+node_modules/
+# tear property-test failure database (replay with PBT_REPLAY, see tests/tear/)
+.tear-failures/
 # macOS / IDE
 .DS_Store
 
