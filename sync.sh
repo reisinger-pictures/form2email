@@ -8,8 +8,8 @@
 #
 # ACHTUNG bei --delete: rclone sync war ein MIRROR. Die Excludes schützen
 # ausgeschlossene Pfade VOR der Löschung — das ist beabsichtigt und muss
-# erhalten bleiben. vendor/ und .codegraph/ liegen als Altlast auf dem Server
-# und werden deshalb NICHT mit entfernt (siehe unten, "Bewusst nicht geloescht").
+# erhalten bleiben. vendor/ liegt als Altlast auf dem Server und wird deshalb
+# NICHT mit entfernt (siehe unten, "Bewusst nicht geloescht").
 # =============================================================================
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -63,7 +63,6 @@ echo "Synchronisiere form2email via rsync/ssh..."
   --exclude='/vendor/' \
   --exclude='/.git/' \
   --exclude='/.idea/' \
-  --exclude='/.codegraph/' \
   --exclude='/.zcode/' \
   --exclude='/.phpunit.cache/' \
   --exclude='/node_modules/' \
@@ -78,7 +77,7 @@ echo "Synchronisiere form2email via rsync/ssh..."
 
 echo "Upload fuer form.reisinger.pictures erfolgreich abgeschlossen!"
 echo
-echo "Hinweis: vendor/ und .codegraph/ bleiben auf dem Server als Altlast"
-echo "         stehen (rsync --delete respectiert die Excludes). Sie sind"
+echo "Hinweis: vendor/ bleibt auf dem Server als Altlast"
+echo "         stehen (rsync --delete respectiert die Excludes). Sie ist"
 echo "         nicht Teil des Deployments. Bewusstes Aufraeumen:"
-echo "           ssh root@reisinger.pictures 'rm -rf /home/webadmin/websites/form.reisinger.pictures/{vendor,.codegraph}'"
+echo "           ssh root@reisinger.pictures 'rm -rf /home/webadmin/websites/form.reisinger.pictures/vendor'"
