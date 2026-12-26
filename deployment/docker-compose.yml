@@ -21,6 +21,11 @@ services:
     image: ghcr.io/reisi007/php-base:8.5
     container_name: form-reisinger-pictures
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     depends_on:
       composer_init:
         condition: service_completed_successfully
