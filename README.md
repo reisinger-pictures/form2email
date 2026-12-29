@@ -7,7 +7,7 @@ It supports two methods for sending email:
 2.  **PHPMailer:** Uses the popular PHPMailer library to send email via SMTP, which is far more reliable. It supports both standard password authentication and Google XOAUTH2 for enhanced security.
 
 ## Requirements
-- PHP 8.0+
+- PHP 8.0+ for a dependency-free native installation; PHP 8.5+ when installing the current Composer dependencies (including PHPMailer).
 - Composer _(optional, only required for the `phpmailer` feature)_
 
 ## Installation
