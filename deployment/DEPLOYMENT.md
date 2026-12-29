@@ -80,8 +80,45 @@ Security → App Passwords), not the regular account password.
 
 Stack changes are deployed with `./deployment/deploy.sh`. The script uses the
 project directory `/opt/stacks/form-reisinger-pictures`, allowing Docker Compose
-to load the `.env` file there. Application files (`config.php`, `index.php`,
-`src/**`, mailers) continue to be synced separately with `./sync.sh`.
+to load the `.env` file there. Application code continues to be synced separately, but server-local `config.php`, `.env*`, `vendor/` and dependency metadata are not part of that sync.
+
+## Updating application code safely
+
+After the test suite passes and the reviewed code is committed and pushed:
+
+```bash
+./sync.sh --dry-run   # also the default; genuine rsync plan, no transfer
+./sync.sh --apply     # explicit choice after reviewing the plan; preflight repeats
+```
+
+This is a non-deleting, code-only sync of the explicit runtime files `index.php`,
+`mailer.php`, `mailer_native.php`, `mailer_phpmailer.php`, `src/functions.php`,
+and `src/ratelimit.php`. No other files are sent or removed. `config.php`, its
+sample, all `.env*`, `vendor/`, Composer manifests, tests, diagnostics, repository
+tooling and unknown destination-only state stay untouched. Installation or
+intentional configuration/dependency updates remain separate owner-managed tasks.
+
+For both modes the script reads only destination metadata of these exact files.
+They and their required parent directories must already exist and must not be
+symlinks. All runtime files must have the same verified numeric UID/GID;
+otherwise the script stops. This avoids guessing between host and container
+ownership models. Rsync uses that discovered UID/GID only for transferred
+allowlisted files, retains their existing permissions, and does not change
+parent directory metadata. It never uses recursive ownership or chmod repairs.
+The script does not read or print server-local configuration contents. The same
+filter/options are used in preflight and apply, missing files or unexpected
+itemized changes stop the sync, and final verification repeats the dry run.
+
+Run from an exclusive maintenance/deployment session; do not modify the source
+or destination concurrently. Updates use rsync's normal per-file temporary
+replacement, not in-place writes; this is not a multi-file transaction. New
+runtime files require explicit allowlist review and safe provisioning with the
+verified owner/mode before this update path can use them. Do not repair mixed
+ownership or missing paths by recursively chowning the webroot. Inspect those
+cases separately. The Compose deploy remains a separate operation.
+
+Regression tests (`bash tests/sync.test.sh`, GNU rsync on Linux) use temporary
+local destinations only; no VPS or mail transport is accessed.
 
 ## Troubleshooting
 
