@@ -26,7 +26,7 @@ Repository-specific rules for AI agents and developers. Rules only: decisions/ra
 * **Mailpit:** `tests/MailpitMailerTest.php` sends real mail to local Mailpit (SMTP `127.0.0.1:1025`, UI `127.0.0.1:8025`, `brew services start mailpit`), MUST NOT delete from the shared inbox, MUST skip when unreachable; local transports use `encryption => 'none'`, `CharSet` stays `'UTF-8'`, HTML bodies use `nl2br()` (never CSS `white-space`). (Mechanics: `docs/agents/mailer-ratelimit.md`.)
 
 ## 6. Sync Workflow (Deployment)
-On a requested sync (`./sync.sh`), REQUIRED order: 1. `composer test` or `./vendor/bin/phpunit` first — do not proceed if failing. 2. Commit and push all open changes. 3. Only then `./sync.sh`.
+On a requested code sync, REQUIRED order: 1. `composer test` or `./vendor/bin/phpunit` first — do not proceed if failing. 2. Commit and push reviewed changes. 3. Review `./sync.sh --dry-run`. 4. Only with explicit deployment authorization, `./sync.sh --apply`. The explicit runtime allowlist must not include server-local `config.php`, secrets, dependencies or tooling; never use a mirror/delete or blanket owner/mode change.
 
 ## 7. Rate Limiting & Abuse Prevention
 * Limiter runs *after* validation (whitelist + email), keyed `domain|client-ip` from the proxy-overwritten header (Caddy `X-Forwarded-For`); missing/invalid IP or any storage/lock error in `src/ratelimit.php` → fail OPEN. `client_ip_header => ''` (direct `REMOTE_ADDR`) only when reachable without a proxy; never collapse clients into one bucket.

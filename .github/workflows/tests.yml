@@ -58,3 +58,18 @@ jobs:
 
       - name: Run tear property tests
         run: bun run test:tear
+
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check GNU rsync
+        run: rsync --version
+
+      - name: Test code-only sync with local fixtures
+        run: bash tests/sync.test.sh
