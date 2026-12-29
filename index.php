@@ -3,9 +3,16 @@
 define('ACCESS', true);
 ini_set('display_errors', '0');
 
-// Include Composer autoloader (loads shared helpers in src/functions.php and
-// the PHPMailer/OAuth dependencies used by the mailer dispatcher).
-require_once __DIR__ . '/vendor/autoload.php';
+// Composer is optional for the native mailer. Its autoloader loads the
+// shared helpers when installed; a dependency-free native install loads
+// those same helpers directly. The PHPMailer dispatcher still checks for
+// Composer when its transport is selected.
+$autoloader = __DIR__ . '/vendor/autoload.php';
+if (is_file($autoloader)) {
+    require_once $autoloader;
+} else {
+    require_once __DIR__ . '/src/functions.php';
+}
 
 // Include configuration and mailer
 $config = include('config.php');
