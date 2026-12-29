@@ -19,6 +19,10 @@ It supports two methods for sending email:
     ```
     This will download the required libraries into a `vendor/` directory. If you only use the `'native'` mailer, you can skip this step entirely.
 
+## Updating an existing installation
+
+For the managed Form2Email installation, `./sync.sh --dry-run` is the default non-mutating code-only preflight. Use `./sync.sh --apply` only after review. Server-local configuration, secrets, Composer dependencies and local state are excluded; see [Deployment](deployment/DEPLOYMENT.md#updating-application-code-safely).
+
 ## Configuration
 
 1.  Rename `config.sample.php` to `config.php`.
